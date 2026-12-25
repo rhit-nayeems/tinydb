@@ -90,6 +90,27 @@ def test_query_cache_fragment_with_different_paths(db):
     assert [d.doc_id for d in table.search(home)] == [1]
 
 
+def test_query_cache_list_and_tuple(db):
+    # A list never equals a tuple, so the two queries match different
+    # documents and must not share an entry in the query cache
+    table = db.table('table_list_tuple')
+    table.insert({'tags': ['a', 'b'], 'pos': {'xy': [1, 2]}})
+
+    for right, wrong in [
+        (where('tags') == ['a', 'b'], where('tags') == ('a', 'b')),
+        (where('tags') != ('a', 'b'), where('tags') != ['a', 'b']),
+        (where('pos') == {'xy': [1, 2]}, where('pos') == {'xy': (1, 2)}),
+        (where('tags').one_of([['a', 'b']]), where('tags').one_of([('a', 'b')])),
+    ]:
+        assert table.count(wrong) == 0
+        assert table.count(right) == 1
+
+        # The order in which the queries are run must not matter
+        table.clear_cache()
+        assert table.count(right) == 1
+        assert table.count(wrong) == 0
+
+
 def test_query_cache_with_mutable_callable(db):
     table = db.table('table')
     table.insert({'val': 5})

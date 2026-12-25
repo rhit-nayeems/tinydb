@@ -148,6 +148,12 @@ def test_freeze():
     assert isinstance(frozen[3]['a'], tuple)
     assert isinstance(frozen[4], frozenset)
 
+    # Lists and tuples stay distinguishable, like the objects they come from
+    assert freeze([1, 2]) == freeze([1, 2])
+    assert hash(freeze([1, 2])) == hash(freeze([1, 2]))
+    assert freeze([1, 2]) != freeze((1, 2))
+    assert freeze((1, 2)) != freeze([1, 2])
+
     with pytest.raises(TypeError):
         frozen[0] = 10
 

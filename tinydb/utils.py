@@ -147,6 +147,26 @@ class FrozenDict(dict):
         raise TypeError('object is immutable')
 
 
+class FrozenList(tuple):
+    """
+    An immutable list.
+
+    This is used to generate stable hashes for queries that contain lists. It
+    never equals a plain tuple, just like a list never equals a tuple. Without
+    this, ``where('x') == [1, 2]`` and ``where('x') == (1, 2)`` would share an
+    entry in the query cache even though they match different documents.
+    """
+
+    def __eq__(self, other):
+        return isinstance(other, FrozenList) and super().__eq__(other)
+
+    def __ne__(self, other):
+        return not self == other
+
+    # Defining ``__eq__`` removes the inherited ``__hash__``
+    __hash__ = tuple.__hash__
+
+
 def freeze(obj):
     """
     Freeze an object by making it immutable and thus hashable.
@@ -155,8 +175,8 @@ def freeze(obj):
         # Transform dicts into ``FrozenDict``s
         return FrozenDict((k, freeze(v)) for k, v in obj.items())
     elif isinstance(obj, list):
-        # Transform lists into tuples
-        return tuple(freeze(el) for el in obj)
+        # Transform lists into ``FrozenList``s
+        return FrozenList(freeze(el) for el in obj)
     elif isinstance(obj, tuple):
         # Freeze tuple elements too, so a nested dict/list inside an
         # already-tuple arg (e.g. Query.test's *args) is still hashable
